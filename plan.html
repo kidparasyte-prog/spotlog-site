@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>A plan on Spotlog</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E9DFC9;color:#1E1C17;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;background:#F6EFDF;min-height:100vh;padding-bottom:120px}
+.hero{height:300px;background:#DDD3BE center/cover}
+.sheet{background:#F6EFDF;border-radius:24px 24px 0 0;margin-top:-28px;position:relative;padding:1px 24px 24px}
+.when{display:inline-block;margin-top:-20px;background:#F6EFDF;border-radius:99px;padding:8px 18px;font-weight:700;font-size:15px;color:#A81E3A;box-shadow:0 2px 8px #0003}
+h1{font:400 40px/1.08 Palatino,"Book Antiqua",Georgia,serif;margin:14px 0 4px;overflow-wrap:anywhere}
+.from{margin:0 0 18px;color:#5C564A}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;gap:16px;padding:12px 0;position:relative}
+li:not(:last-child)::after{content:"";position:absolute;left:42px;top:98px;bottom:-10px;border-left:4px dotted #A81E3A}
+li img{width:86px;height:86px;object-fit:cover;border-radius:10px;flex:none}
+.t{font-weight:700;font-size:14px;color:#A81E3A}
+.n{font:400 21px/1.2 Palatino,"Book Antiqua",Georgia,serif;overflow-wrap:anywhere}
+.a{font-size:14px;color:#5C564A;overflow-wrap:anywhere}
+a{color:#1E1C17}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#F6EFDFF2;border-top:1px solid #DDD3BE;padding:12px 20px}
+.bar div{max-width:520px;margin:0 auto;display:flex;gap:10px}
+.b{flex:1;text-align:center;text-decoration:none;font-weight:700;border-radius:99px;padding:14px 10px;border:2px solid #1E1C17}
+.b.k{background:#1E1C17;color:#F6EFDF}
+</style></head>
+<body><main>
+<div class="hero" id="hero"></div>
+<div class="sheet"><span class="when" id="when">A day out</span>
+<h1 id="title">Opening the plan</h1><p class="from" id="from"></p><ol id="stops"></ol></div>
+</main>
+<div class="bar"><div><a class="b k" id="open" hidden>Open in Spotlog</a><a class="b" href="index.html">What is Spotlog?</a></div></div>
+<script>
+// The whole plan is in the part of the address after the #. Browsers keep
+// that part to themselves, so this website never receives it.
+const ART={CAFE:'cafe_1',BAR:'pub_2',RESTAURANT:'restaurant_1',WALK:'park_1',ATTRACTION:'museum_1',ACTIVE:'hills_2',SHOP:'town_3',STAY:'town_1'};
+const $=id=>document.getElementById(id);
+const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+const art=p=>'art/art_'+(/iron ?bridge/i.test(str(p.n,120))?'landmark_1':Object.hasOwn(ART,p.t)?ART[p.t]:'town_1')+'.jpg';
+async function read(code){
+  if(!/^[\w-]{8,60000}$/.test(code))throw 0;
+  const bytes=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const r=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const parts=[];let size=0;
+  for(;;){const {done,value}=await r.read();if(done)break;size+=value.length;if(size>512000)throw 0;parts.push(value)}
+  const o=JSON.parse(await new Blob(parts).text());
+  if(o.v!==1||!Array.isArray(o.l))throw 0;
+  return o;
+}
+async function show(){
+  const code=location.hash.slice(1);
+  try{
+    const o=await read(code),stops=o.l.filter(p=>p&&str(p.n,120)).slice(0,40);
+    if(!stops.length)throw 0;
+    const name=str(o.h,120)||(stops.length>1?'A few places to try':str(stops[0].n,120));
+    $('title').textContent=name;document.title=name;
+    $('from').textContent=(o.g===1?'Planned by ':'From ')+(str(o.w,40)||'a friend');
+    const d=/^\d{4}-\d\d-\d\d$/.test(o.d)?new Date(o.d+'T12:00'):null;
+    $('when').textContent=d&&!isNaN(d)?d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):o.g===1?'A day out':'For you';
+    $('hero').style.backgroundImage='url('+art(stops[0])+')';
+    $('stops').replaceChildren(...stops.map((p,i)=>{
+      const li=document.createElement('li'),im=document.createElement('img'),b=document.createElement('div');
+      im.src=art(p);im.alt='';
+      const add=(c,t)=>{if(!t)return;const e=document.createElement('div');e.className=c;e.textContent=t;b.append(e)};
+      add('t',str(p.m,20)||(o.g===1?'Stop '+(i+1):''));add('n',str(p.n,120));add('a',str(p.a,200));add('a',str(p.s,400));
+      const m=document.createElement('a');m.className='a';m.textContent='Open in Google Maps';m.rel='noreferrer';
+      m.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(str(p.n,120)+' '+str(p.a,200));
+      b.append(m);li.append(im,b);return li}));
+    $('open').href='spotlog://plan/'+code;$('open').hidden=!/Android/i.test(navigator.userAgent);
+  }catch(e){
+    $('title').textContent="This link doesn't work";$('from').textContent='Part of it may have been cut off. Ask whoever sent it to send it again.';$('stops').replaceChildren();
+  }
+}
+addEventListener('hashchange',show);show();
+</script></body></html>
